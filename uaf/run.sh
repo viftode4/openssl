@@ -9,7 +9,7 @@ cd "$R" || exit 1
 ./Configure linux-x86_64 enable-fips no-asm -DPURIFY -DFUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION -DPOC_WINDOW -g -O0 -fno-omit-frame-pointer -fsanitize=address > $D/log/configure.log 2>&1 || { echo "configure failed"; exit 1; }
 make clean > /dev/null 2>&1
 make -j"$(nproc)" > $D/log/build-full.log 2>&1 || { tail -30 $D/log/build-full.log; echo "full build failed"; exit 1; }
-./apps/openssl fipsinstall -out fipsmodule.cnf -module providers/fips.so > $D/log/fipsinstall.log 2>&1 || { echo "fipsinstall failed"; exit 1; }
+./apps/openssl fipsinstall -out fipsmodule.cnf -module providers/fips.so > $D/log/fipsinstall.log 2>&1 || { echo "fipsinstall failed"; cat $D/log/fipsinstall.log; ls -la providers/ | head -30; exit 1; }
 cp $D/openssl-fips.cnf .
 gcc -O0 -g -fsanitize=address -fno-omit-frame-pointer -I include $D/poc_random_provider_race.c -L . -lcrypto -lpthread -ldl -o $D/poc > $D/log/poc-build.log 2>&1 || { echo "poc build failed"; exit 1; }
 for V in cand a b; do
