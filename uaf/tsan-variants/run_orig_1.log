@@ -1,0 +1,81 @@
+FIPS wired as randomness source; churning for 4 s (6 readers, 1 churners)...
+==================
+WARNING: ThreadSanitizer: data race (pid=31247)
+  Read of size 8 at 0x721800000018 by thread T2:
+    #0 RAND_bytes_ex crypto/rand/rand_lib.c:433 (libcrypto.so.4+0x41f148) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #1 reader_main /tmp/w31699/poc.c:108 (poc_tsan+0x146b) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+  Previous write of size 8 at 0x721800000018 by thread T1:
+    #0 ossl_rand_check_random_provider_on_unload crypto/rand/rand_lib.c:1264 (libcrypto.so.4+0x421a03) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #1 provider_deactivate crypto/provider_core.c:1180 (libcrypto.so.4+0x3a205f) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #2 ossl_provider_deactivate crypto/provider_core.c:1439 (libcrypto.so.4+0x3a2bf0) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #3 OSSL_PROVIDER_unload crypto/provider.c:73 (libcrypto.so.4+0x39ae87) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #4 churn_main /tmp/w31699/poc.c:127 (poc_tsan+0x1543) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+  Location is heap block of size 96 at 0x721800000000 allocated by main thread:
+    #0 malloc ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:665 (libtsan.so.2+0x54b3f) (BuildId: 5fc0f2e673f5b4be0aad3d8655c5e64df1182c0e)
+    #1 CRYPTO_malloc crypto/mem.c:233 (libcrypto.so.4+0x38653c) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #2 CRYPTO_zalloc crypto/mem.c:245 (libcrypto.so.4+0x3865b8) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #3 ossl_rand_ctx_new crypto/rand/rand_lib.c:459 (libcrypto.so.4+0x41f27b) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #4 context_init crypto/context.c:149 (libcrypto.so.4+0x378dac) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #5 OSSL_LIB_CTX_new crypto/context.c:492 (libcrypto.so.4+0x37a039) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #6 main /tmp/w31699/poc.c:140 (poc_tsan+0x15ad) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+  Thread T2 (tid=32584, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 5fc0f2e673f5b4be0aad3d8655c5e64df1182c0e)
+    #1 main /tmp/w31699/poc.c:162 (poc_tsan+0x1744) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+  Thread T1 (tid=32583, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 5fc0f2e673f5b4be0aad3d8655c5e64df1182c0e)
+    #1 main /tmp/w31699/poc.c:160 (poc_tsan+0x171b) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+SUMMARY: ThreadSanitizer: data race crypto/rand/rand_lib.c:433 in RAND_bytes_ex
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=31247)
+  Read of size 8 at 0x721800000018 by thread T4:
+    #0 RAND_bytes_ex crypto/rand/rand_lib.c:433 (libcrypto.so.4+0x41f148) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #1 reader_main /tmp/w31699/poc.c:108 (poc_tsan+0x146b) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+  Previous write of size 8 at 0x721800000018 by thread T1:
+    #0 ossl_rand_check_random_provider_on_load crypto/rand/rand_lib.c:1247 (libcrypto.so.4+0x421978) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #1 provider_activate crypto/provider_core.c:1281 (libcrypto.so.4+0x3a2472) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #2 ossl_provider_activate crypto/provider_core.c:1423 (libcrypto.so.4+0x3a2b59) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #3 OSSL_PROVIDER_try_load_ex crypto/provider.c:31 (libcrypto.so.4+0x39ac5b) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #4 OSSL_PROVIDER_load_ex crypto/provider.c:62 (libcrypto.so.4+0x39adf7) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #5 OSSL_PROVIDER_load crypto/provider.c:68 (libcrypto.so.4+0x39ae48) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #6 churn_main /tmp/w31699/poc.c:118 (poc_tsan+0x150b) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+  Location is heap block of size 96 at 0x721800000000 allocated by main thread:
+    #0 malloc ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:665 (libtsan.so.2+0x54b3f) (BuildId: 5fc0f2e673f5b4be0aad3d8655c5e64df1182c0e)
+    #1 CRYPTO_malloc crypto/mem.c:233 (libcrypto.so.4+0x38653c) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #2 CRYPTO_zalloc crypto/mem.c:245 (libcrypto.so.4+0x3865b8) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #3 ossl_rand_ctx_new crypto/rand/rand_lib.c:459 (libcrypto.so.4+0x41f27b) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #4 context_init crypto/context.c:149 (libcrypto.so.4+0x378dac) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #5 OSSL_LIB_CTX_new crypto/context.c:492 (libcrypto.so.4+0x37a039) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #6 main /tmp/w31699/poc.c:140 (poc_tsan+0x15ad) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+  Thread T4 (tid=32804, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 5fc0f2e673f5b4be0aad3d8655c5e64df1182c0e)
+    #1 main /tmp/w31699/poc.c:162 (poc_tsan+0x1744) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+  Thread T1 (tid=32583, running) created by main thread at:
+    #0 pthread_create ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1022 (libtsan.so.2+0x5ac1a) (BuildId: 5fc0f2e673f5b4be0aad3d8655c5e64df1182c0e)
+    #1 main /tmp/w31699/poc.c:160 (poc_tsan+0x171b) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+
+SUMMARY: ThreadSanitizer: data race crypto/rand/rand_lib.c:433 in RAND_bytes_ex
+==================
+ThreadSanitizer:DEADLYSIGNAL
+==31247==ERROR: ThreadSanitizer: SEGV on unknown address 0x000000000098 (pc 0x7ff86ffa3d96 bp 0x7ff86740c5d0 sp 0x7ff86740c5a0 T32804)
+==31247==The signal is caused by a READ memory access.
+==31247==Hint: address points to the zero page.
+    #0 ossl_provider_random_bytes crypto/provider_core.c:1949 (libcrypto.so.4+0x3a3d96) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #1 RAND_bytes_ex crypto/rand/rand_lib.c:434 (libcrypto.so.4+0x41f188) (BuildId: 893d2614ad1ad1415091052f4b4b8de9d05ffcad)
+    #2 reader_main /tmp/w31699/poc.c:108 (poc_tsan+0x146b) (BuildId: 1e7f2254c82678c185d7f94c1c40076e8cc7cf7f)
+    #3 __tsan_thread_start_func ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1012 (libtsan.so.2+0x4edee) (BuildId: 5fc0f2e673f5b4be0aad3d8655c5e64df1182c0e)
+    #4 start_thread nptl/pthread_create.c:447 (libc.so.6+0x9c8a3) (BuildId: f4b9688e06e5cbd9a4d6ce8cb3c53d639fc8db42)
+    #5 clone3 ../sysdeps/unix/sysv/linux/x86_64/clone3.S:78 (libc.so.6+0x129b0b) (BuildId: f4b9688e06e5cbd9a4d6ce8cb3c53d639fc8db42)
+
+ThreadSanitizer can not provide additional info.
+SUMMARY: ThreadSanitizer: SEGV crypto/provider_core.c:1949 in ossl_provider_random_bytes
+==31247==ABORTING

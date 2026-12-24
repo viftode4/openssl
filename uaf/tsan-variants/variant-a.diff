@@ -1,0 +1,77 @@
+--- src/crypto/rand/rand_lib.c.orig	2026-12-24 03:44:09.143267104 +0000
++++ src/crypto/rand/rand_lib.c.variant-a	2026-12-24 03:44:09.114267416 +0000
+@@ -430,10 +430,33 @@
+     if (dgbl == NULL)
+         return 0;
+ #ifndef FIPS_MODULE
+-    if (dgbl->random_provider != NULL)
+-        return ossl_provider_random_bytes(dgbl->random_provider,
+-            OSSL_PROV_RANDOM_PUBLIC,
+-            buf, num, strength);
++    {
++        /*
++         * Take a reference on the random provider under the RAND lock so it
++         * cannot be freed while we call into it outside the lock.
++         * on_unload clears dgbl->random_provider under the write lock, so a
++         * non-NULL pointer seen here still holds a reference from its owner.
++         */
++        OSSL_PROVIDER *prov = NULL;
++        int ret;
++
++        if (!CRYPTO_THREAD_read_lock(dgbl->lock))
++            return 0;
++        prov = dgbl->random_provider;
++        if (prov != NULL && !ossl_provider_up_ref(prov)) {
++            CRYPTO_THREAD_unlock(dgbl->lock);
++            return 0;
++        }
++        CRYPTO_THREAD_unlock(dgbl->lock);
++
++        if (prov != NULL) {
++            ret = ossl_provider_random_bytes(prov,
++                OSSL_PROV_RANDOM_PUBLIC,
++                buf, num, strength);
++            ossl_provider_free(prov);
++            return ret;
++        }
++    }
+ #endif /* !FIPS_MODULE */
+ 
+     rand = rand_get0_public(ctx, dgbl);
+@@ -1236,15 +1259,16 @@
+     if (dgbl == NULL)
+         return 0;
+ 
+-    /* No random provider name specified, or one is installed already */
+-    if (dgbl->random_provider_name == NULL || dgbl->random_provider != NULL)
+-        return 1;
+-
+     /* Does this provider match the name we're using? */
+-    if (strcmp(dgbl->random_provider_name, OSSL_PROVIDER_get0_name(prov)) != 0)
+-        return 1;
+-
+-    dgbl->random_provider = prov;
++    if (dgbl->random_provider_name != NULL
++        && strcmp(dgbl->random_provider_name, OSSL_PROVIDER_get0_name(prov)) == 0) {
++        if (!CRYPTO_THREAD_write_lock(dgbl->lock))
++            return 0;
++        /* No random provider name specified, or one is installed already */
++        if (dgbl->random_provider == NULL)
++            dgbl->random_provider = prov;
++        CRYPTO_THREAD_unlock(dgbl->lock);
++    }
+     return 1;
+ }
+ 
+@@ -1260,8 +1284,11 @@
+     if (dgbl == NULL)
+         return 0;
+ 
++    if (!CRYPTO_THREAD_write_lock(dgbl->lock))
++        return 0;
+     if (dgbl->random_provider == prov)
+         dgbl->random_provider = NULL;
++    CRYPTO_THREAD_unlock(dgbl->lock);
+     return 1;
+ }
+ 
