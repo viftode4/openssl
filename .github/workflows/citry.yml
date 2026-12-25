@@ -1,4 +1,4 @@
-name: citry31699
+name: citry
 on: {push: {branches: ["ci31699-orig-1798214749"]}}
 jobs:
   t:
