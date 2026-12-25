@@ -1,5 +1,5 @@
 name: citry
-on: {push: {branches: [ci-uaf-*]}}
+on: {push: {branches: [ci-uaf-*]}, workflow_dispatch: {}}
 jobs:
   t:
     runs-on: ubuntu-24.04
