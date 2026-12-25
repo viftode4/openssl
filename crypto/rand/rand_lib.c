@@ -387,10 +387,21 @@ int RAND_priv_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num,
     if (dgbl == NULL)
         return 0;
 #ifndef FIPS_MODULE
-    if (dgbl->random_provider != NULL)
-        return ossl_provider_random_bytes(dgbl->random_provider,
-            OSSL_PROV_RANDOM_PRIVATE,
-            buf, num, strength);
+    {
+        /* Same read-lock discipline as RAND_bytes_ex (see there). */
+        int ret;
+
+        if (!CRYPTO_THREAD_read_lock(dgbl->lock))
+            return 0;
+        if (dgbl->random_provider != NULL) {
+            ret = ossl_provider_random_bytes(dgbl->random_provider,
+                OSSL_PROV_RANDOM_PRIVATE,
+                buf, num, strength);
+            CRYPTO_THREAD_unlock(dgbl->lock);
+            return ret;
+        }
+        CRYPTO_THREAD_unlock(dgbl->lock);
+    }
 #endif /* !FIPS_MODULE */
     rand = rand_get0_private(ctx, dgbl);
     if (rand != NULL)
@@ -430,10 +441,36 @@ int RAND_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num,
     if (dgbl == NULL)
         return 0;
 #ifndef FIPS_MODULE
-    if (dgbl->random_provider != NULL)
-        return ossl_provider_random_bytes(dgbl->random_provider,
-            OSSL_PROV_RANDOM_PUBLIC,
-            buf, num, strength);
+    {
+        /*
+         * Hold the RAND read lock across the provider call so that
+         * ossl_rand_check_random_provider_on_unload() (write lock) waits for
+         * in-flight readers to drain before clearing the pointer.
+         *
+         * DEADLOCK RISK: if the provider's random_bytes path re-enters RAND
+         * on this libctx it can self-deadlock:
+         *  - any path that takes dgbl->lock for writing (e.g. lazy DRBG
+         *    creation in rand_new_seed/rand_get0_* paths, or the provider
+         *    being loaded/unloaded from inside random_bytes) blocks forever
+         *    behind our own read lock;
+         *  - a nested RAND_bytes_ex() takes the read lock recursively, which
+         *    is undefined for pthread rwlocks and deadlocks with
+         *    writer-preferring rwlocks if a writer queued in between.
+         * Long provider calls also stall provider unload/load for that time.
+         */
+        int ret;
+
+        if (!CRYPTO_THREAD_read_lock(dgbl->lock))
+            return 0;
+        if (dgbl->random_provider != NULL) {
+            ret = ossl_provider_random_bytes(dgbl->random_provider,
+                OSSL_PROV_RANDOM_PUBLIC,
+                buf, num, strength);
+            CRYPTO_THREAD_unlock(dgbl->lock);
+            return ret;
+        }
+        CRYPTO_THREAD_unlock(dgbl->lock);
+    }
 #endif /* !FIPS_MODULE */
 
     rand = rand_get0_public(ctx, dgbl);
@@ -1236,15 +1273,16 @@ int ossl_rand_check_random_provider_on_load(OSSL_LIB_CTX *ctx,
     if (dgbl == NULL)
         return 0;
 
-    /* No random provider name specified, or one is installed already */
-    if (dgbl->random_provider_name == NULL || dgbl->random_provider != NULL)
-        return 1;
-
     /* Does this provider match the name we're using? */
-    if (strcmp(dgbl->random_provider_name, OSSL_PROVIDER_get0_name(prov)) != 0)
-        return 1;
-
-    dgbl->random_provider = prov;
+    if (dgbl->random_provider_name != NULL
+        && strcmp(dgbl->random_provider_name, OSSL_PROVIDER_get0_name(prov)) == 0) {
+        if (!CRYPTO_THREAD_write_lock(dgbl->lock))
+            return 0;
+        /* No random provider name specified, or one is installed already */
+        if (dgbl->random_provider == NULL)
+            dgbl->random_provider = prov;
+        CRYPTO_THREAD_unlock(dgbl->lock);
+    }
     return 1;
 }
 
@@ -1260,8 +1298,11 @@ int ossl_rand_check_random_provider_on_unload(OSSL_LIB_CTX *ctx,
     if (dgbl == NULL)
         return 0;
 
+    if (!CRYPTO_THREAD_write_lock(dgbl->lock))
+        return 0;
     if (dgbl->random_provider == prov)
         dgbl->random_provider = NULL;
+    CRYPTO_THREAD_unlock(dgbl->lock);
     return 1;
 }
 
