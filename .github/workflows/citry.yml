@@ -1,0 +1,10 @@
+name: citry31699
+on: {push: {branches: ["ci31699-orig-1798214749"]}}
+jobs:
+  t:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: bash slimeci/ci.sh
