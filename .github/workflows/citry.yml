@@ -1,0 +1,16 @@
+name: citry
+on: {push: {branches: [ci-uaf-*]}}
+jobs:
+  t:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          ln -s .. uaf/src
+          bash uaf/run.sh
+          grep -c heap-use-after-free uaf/log/poc-*-*.log || true
+          for f in uaf/log/poc-*-*.log; do echo "== $f"; head -c 1500 "$f"; done
+          cat uaf/log/poc-*-*.log | grep -E "variant=" || true
+          ls uaf/log
