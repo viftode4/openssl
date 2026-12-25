@@ -1,0 +1,20 @@
+# openssl-fips.cnf -- activates the FIPS + base providers.
+# Used by poc_random_provider_race.c (path passed as argv[2]).
+#
+# Generate fipsmodule.cnf first:
+#   ./apps/openssl fipsinstall -out fipsmodule.cnf -module providers/fips.so
+
+config_diagnostics = 1
+openssl_conf = openssl_init
+
+.include ./fipsmodule.cnf
+
+[openssl_init]
+providers = provider_sect
+
+[provider_sect]
+fips = fips_sect
+base = base_sect
+
+[base_sect]
+activate = 1
